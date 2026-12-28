@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>سوبيرات حمود</title>
+<meta name="claude:search" content="تسيير سوبيرات: السلعة والمخزون، البيع كاش ولا بالكريدي، وحساب الدخل والفايدة. A shop stock and credit manager in Arabic.">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbfcfb;--tx:#14241d;--mu:#5f7068;--ln:#e0e7e3;--head:#0f4a37;--on:#fff;--ac:#f2b135;--red:#b83a2e;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1714;--tx:#e9f0ec;--mu:#93a69d;--ln:#27352f;--head:#154d3a;--red:#ff8b7e}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1714;--tx:#e9f0ec;--mu:#93a69d;--ln:#27352f;--head:#154d3a;--red:#ff8b7e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 Cairo,system-ui,sans-serif}
+.w{max-width:520px;margin:auto}
+header{background:var(--head);color:var(--on);padding:18px 18px 16px;border-radius:0 0 18px 18px}
+header div{font-weight:600}
+header strong{display:block;font-size:2.3rem;font-weight:800;color:var(--ac);line-height:1.3}
+main{padding:14px 18px 110px}
+input,select{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--bg);color:var(--tx)}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:11px 14px;background:var(--head);color:var(--on);cursor:pointer}
+button.o{background:none;color:var(--tx);border:1px solid var(--ln)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:13px 0;border:0;border-bottom:1px solid var(--ln);border-radius:0;background:none;color:var(--tx);text-align:start}
+.row small{display:block;color:var(--mu);font-weight:400}
+.low{color:var(--red)}
+nav{position:fixed;bottom:0;inset-inline:0;background:var(--bg);border-top:1px solid var(--ln);display:flex;justify-content:center;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;max-width:170px;background:none;color:var(--mu)}
+nav button[aria-current]{color:var(--tx);box-shadow:inset 0 3px var(--ac);border-radius:0}
+.fab{width:100%;margin-bottom:8px}
+dialog{width:min(92vw,420px);border:1px solid var(--ln);border-radius:16px;background:var(--bg);color:var(--tx);padding:18px}
+dialog::backdrop{background:#0008}
+dialog label{display:block;margin-top:10px;color:var(--mu)}
+dialog h2{margin:0;font-size:1.2rem}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.btns button{flex:1}
+#err{color:var(--red)}
+</style>
+</head>
+<body>
+<div class="w">
+<header><div id="hl"></div><strong id="hv"></strong><div id="hs"></div></header>
+<main id="main"></main>
+</div>
+<nav><button data-t="p">السلعة</button><button data-t="k">الكريدي</button><button data-t="s">الحساب</button></nav>
+<dialog id="dlg"><form method="dialog" id="f"></form></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+let S=read('shop');
+if(!S){const old=read('stock')||[],t=k=>old.reduce((a,p)=>a+(p[k]||0),0);S={p:old,k:[],cash:t('in'),gain:t('gain'),paid:t('paid')}}
+let tab='p',q='',prev=null;
+const save=()=>{try{localStorage.setItem('shop',JSON.stringify(S))}catch(e){}};
+const money=n=>(Math.round(n*100)/100).toLocaleString('fr-DZ')+' دج';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const bal=c=>c.ops.reduce((a,o)=>a+o.v,0);
+const debt=()=>S.k.reduce((a,c)=>a+Math.max(bal(c),0),0);
+const num=id=>+$(id).value;
+const field=(id,label,v='',type='number')=>`<label>${label}<input id="${id}" type="${type}" min="0" step="any" value="${esc(v)}"></label>`;
+function change(fn){const b=JSON.stringify(S),err=fn();if(err){$('err').textContent=err;return}prev=b;save();$('dlg').close();draw()}
+function ask(title,body,actions){
+  $('f').innerHTML=`<h2>${esc(title)}</h2>${body}<div id="err"></div><div class="btns"></div>`;
+  actions.concat([['سكّر',null]]).forEach(([label,fn])=>{const b=document.createElement('button');b.type='button';b.textContent=label;if(!fn)b.className='o';b.onclick=()=>fn?change(fn):$('dlg').close();$('f').querySelector('.btns').append(b)});
+  $('dlg').showModal();
+}
+function addProduct(){
+  ask('منتج جديد',field('n','الاسم','','text')+field('c','سعر شرا الكرتونة')+field('u','شحال من حبة فيها (بالحبة دير 1)',1)+field('s','سعر بيع الحبة')+field('k','شحال من كرتونة شريت'),[['زيد المنتج',()=>{
+    const n=$('n').value.trim(),u=Math.floor(num('u')),c=num('c'),s=num('s'),k=Math.floor(num('k'));
+    if(!n||u<1||!(c>0)||!(s>0)||k<0)return 'كمّل المعلومات كامل';
+    S.p.unshift({n,u,b:c/u,s,q:u*k});S.paid+=c*k;
+  }]]);
+}
+function openProduct(p){
+  const u=p.u||1;
+  const sell=()=>{const v=Math.floor(num('v'));if(v<1||v>p.q)return 'الكمية ما كاينش منها';p.q-=v;S.gain+=v*(p.s-p.b);return v};
+  ask(p.n,`<div>بقاو ${p.q} حبة، الحبة ${money(p.s)}</div>`+field('v','شحال من حبة تبيع',1)+`<label>الزبون (إذا بالكريدي)<select id="who"><option value="">اختار</option>${S.k.map((c,i)=>`<option value="${i}">${esc(c.n)}</option>`).join('')}</select></label>`+field('nw','ولا اسم زبون جديد','','text')+field('m','شريت كرتونات جداد؟ شحال','')+field('c','سعر الكرتونة اليوم',Math.round(p.b*u*100)/100),[
+    ['بيع كاش',()=>{const v=sell();if(typeof v!='number')return v;S.cash+=v*p.s}],
+    ['بيع بالكريدي',()=>{
+      const name=$('nw').value.trim();let c=name?S.k.find(x=>x.n===name):S.k[$('who').value];
+      if(!c&&!name)return 'اختار الزبون';
+      const v=sell();if(typeof v!='number')return v;
+      if(!c)S.k.unshift(c={n:name,ops:[]});
+      c.ops.push({v:v*p.s,d:Date.now(),t:v+' × '+p.n});
+    }],
+    ['زيد للستوك',()=>{const m=Math.floor(num('m')),c=num('c');if(m<1||!(c>0))return 'دخّل عدد الكرتونات وسعرها';p.b=(p.q*p.b+m*c)/(p.q+m*u);p.q+=m*u;S.paid+=m*c}]
+  ]);
+}
+function openClient(c){
+  ask(c.n,`<div>الكريدي: <b>${money(bal(c))}</b></div>`+c.ops.slice(-5).reverse().map(o=>`<small style="display:block">${new Date(o.d).toLocaleDateString('fr-DZ')}، ${esc(o.t||(o.v>0?'دين':'خلاص'))}: ${money(Math.abs(o.v))}</small>`).join('')+field('v','المبلغ'),[
+    ['خلّص',()=>{const v=num('v');if(!(v>0)||v>bal(c))return 'المبلغ ماشي صحيح';c.ops.push({v:-v,d:Date.now()});S.cash+=v}],
+    ['زيد دين',()=>{const v=num('v');if(!(v>0))return 'دخّل المبلغ';c.ops.push({v,d:Date.now()})}]
+  ]);
+}
+const btn=(html,fn,cls)=>{const b=document.createElement('button');b.className=cls;b.innerHTML=html;b.onclick=fn;$('main').append(b);return b};
+function list(){
+  document.querySelectorAll('.row').forEach(e=>e.remove());
+  const items=(tab==='p'?S.p:S.k).filter(x=>x.n.toLowerCase().includes(q.toLowerCase()));
+  items.forEach(x=>tab==='p'
+    ?btn(`<span>${esc(x.n)}<small>${money(x.s)} للحبة</small></span><b class="${x.q<6?'low':''}">${x.q?x.q+' حبة':'خلاص'}</b>`,()=>openProduct(x),'row')
+    :btn(`<span>${esc(x.n)}</span><b class="${bal(x)>0?'low':''}">${money(bal(x))}</b>`,()=>openClient(x),'row'));
+}
+function draw(){
+  const head={p:['السلعة اللي في الحانوت',money(S.p.reduce((a,p)=>a+p.q*p.b,0)),'بسعر الشرا'],k:['الكريدي عند الناس',money(debt()),S.k.filter(c=>bal(c)>0).length+' زبون ما خلصوش'],s:['الدراهم اللي دخلت',money(S.cash),'من البيع كاش ومن خلاص الكريدي']}[tab];
+  ['hl','hv','hs'].forEach((id,i)=>$(id).textContent=head[i]);
+  const m=$('main');m.innerHTML='';
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.t===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  if(tab==='s'){
+    m.innerHTML=[['شحال خلصت في السلعة',S.paid],['الفايدة من البيع (مع الكريدي)',S.gain],['كريدي مازال ما دخلش',debt()]].map(([a,v])=>`<div class="row"><span>${a}</span><b>${money(v)}</b></div>`).join('');
+  }else{
+    btn(tab==='p'?'+ منتج جديد':'+ زبون جديد',tab==='p'?addProduct:()=>ask('زبون جديد',field('n','الاسم','','text'),[['زيد الزبون',()=>{const n=$('n').value.trim();if(!n||S.k.some(c=>c.n===n))return 'دخّل اسم ما كاينش';S.k.unshift({n,ops:[]})}]]),'fab');
+    const i=document.createElement('input');i.placeholder='حوّس';i.value=q;i.oninput=()=>{q=i.value;list()};m.append(i);
+    list();
+    if(!(tab==='p'?S.p:S.k).length)m.insertAdjacentHTML('beforeend','<p>مازال فارغة. بدا بالزر اللي فوق.</p>');
+  }
+  if(prev)btn('بطّل آخر عملية',()=>{S=JSON.parse(prev);prev=null;save();draw()},'o fab').style.marginTop='16px';
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;q='';draw()});
+draw();
+</script>
+</body>
+</html>
